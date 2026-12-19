@@ -6,7 +6,7 @@ const ALLOWED = new Set(["data/site.json", "data/interviews.json"]);
 export async function onRequest({ request, env }) {
   const deny = await requireAdmin(request, env);
   if (deny) return deny;
-  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) return json({ error: "GITHUB_TOKEN / GITHUB_REPO அமைக்கப்படவில்லை" }, 500);
+  if (!env.GITHUB_REPO) return json({ error: "GITHUB_REPO அமைக்கப்படவில்லை" }, 500);
 
   try {
     if (request.method === "GET") {
@@ -17,6 +17,7 @@ export async function onRequest({ request, env }) {
       return json({ sha: f.sha, data: JSON.parse(f.text) });
     }
     if (request.method === "PUT") {
+      if (!env.GITHUB_TOKEN) return json({ error: "GITHUB_TOKEN அமைக்கப்படவில்லை" }, 500);
       const { path, data, sha, message } = await request.json();
       if (!ALLOWED.has(path)) return json({ error: "path not allowed" }, 400);
       if (typeof data !== "object" || data === null) return json({ error: "invalid data" }, 400);

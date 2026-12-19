@@ -61,11 +61,19 @@ const utf8ToB64 = (str) => {
 };
 const b64ToUtf8 = (b64) => dec.decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
 
-const gh = (env, path, init = {}) =>
-  fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/contents/${path.split("/").map(encodeURIComponent).join("/")}${init.method && init.method !== "GET" ? "" : `?ref=${env.GITHUB_BRANCH || "main"}`}`, {
+const gh = (env, path, init = {}) => {
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "yaanar-admin",
+    "X-GitHub-Api-Version": "2022-11-28",
+    ...(init.headers || {}),
+  };
+  if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  return fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/contents/${path.split("/").map(encodeURIComponent).join("/")}${init.method && init.method !== "GET" ? "" : `?ref=${env.GITHUB_BRANCH || "main"}`}`, {
     ...init,
-    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "yaanar-admin", "X-GitHub-Api-Version": "2022-11-28", ...(init.headers || {}) },
+    headers,
   });
+};
 
 /** shaOnly: உள்ளடக்கம் தேவையில்லாதபோது (பெரிய கோப்புகளை இறக்காமல்) */
 export async function ghGet(env, path, { shaOnly = false } = {}) {
@@ -77,7 +85,12 @@ export async function ghGet(env, path, { shaOnly = false } = {}) {
   // 1 MB-க்கு மேல் GitHub உள்ளடக்கத்தைத் தராது (encoding: none); அதே sha-வின் blob-ஐ எடு
   if (j.encoding !== "base64" || (!j.content && j.size > 0)) {
     const b = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${j.sha}`, {
-      headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "yaanar-admin", "X-GitHub-Api-Version": "2022-11-28" },
+      headers: {
+        ...(env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
+        Accept: "application/vnd.github+json",
+        "User-Agent": "yaanar-admin",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
     });
     if (!b.ok) throw new Error("GitHub blob " + b.status + " " + (await b.text()));
     return { sha: j.sha, text: b64ToUtf8((await b.json()).content) };
