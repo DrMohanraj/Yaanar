@@ -13,11 +13,13 @@ async function hmac(secret, data) {
   return key;
 }
 export async function sign(secret, payload) {
+  if (!secret) throw new Error("SESSION_SECRET அமைக்கப்படவில்லை");
   const body = b64url(enc.encode(JSON.stringify(payload)));
   const sig = await crypto.subtle.sign("HMAC", await hmac(secret), enc.encode(body));
   return `${body}.${b64url(sig)}`;
 }
 export async function verify(secret, token) {
+  if (!secret) return null;
   if (!token || !token.includes(".")) return null;
   try {
     const [body, sig] = token.split(".");

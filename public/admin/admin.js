@@ -6,7 +6,7 @@
   const today = () => new Date().toISOString().slice(0, 10);
 
   async function api(url, opts = {}) {
-    const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+    const r = await fetch(url, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...opts });
     let j = {}; try { j = await r.json(); } catch { /* ignore */ }
     if (!r.ok) { const err = new Error(j.error || "பிழை " + r.status); err.status = r.status; throw err; }
     return j;
@@ -42,7 +42,7 @@
 
   function loginView() {
     const err = new URLSearchParams(location.search).get("error");
-    const msg = { denied: "இந்த GitHub கணக்குக்கு அனுமதி இல்லை (ALLOWED_USERS-ல் சேர்க்கவும்).", state: "உள்நுழைவு சரிபார்ப்பு தோல்வி. மீண்டும் முயலவும்.", token: "GitHub உடன் இணைக்க முடியவில்லை. மீண்டும் முயலவும்." }[err];
+    const msg = { denied: "இந்த GitHub கணக்குக்கு அனுமதி இல்லை (ALLOWED_USERS-ல் சேர்க்கவும்).", state: "உள்நுழைவு சரிபார்ப்பு தோல்வி. மீண்டும் முயலவும்.", token: "GitHub உடன் இணைக்க முடியவில்லை. மீண்டும் முயலவும்.", config: "Cloudflare நிர்வாக அமைப்புகள் முழுமையடையவில்லை. GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET மற்றும் SESSION_SECRET-ஐ சரிபார்க்கவும்." }[err];
     root.innerHTML = `<div class="login"><h1>யாணர் நிர்வாகம்</h1>
       <p>அனுமதிக்கப்பட்ட GitHub கணக்கால் மட்டுமே உள்நுழைய முடியும்.</p>
       ${msg ? `<p class="warn" style="font-size:15px">${e(msg)}</p>` : ""}
@@ -268,7 +268,9 @@
   root.addEventListener("input", (ev) => {
     const t = ev.target, iv = S.ivs && cur();
     if (t.dataset.p !== undefined && iv) {
+      const oldId = t.dataset.p === "id" ? iv.id : null;
       iv[t.dataset.p] = t.value; markDirty("ivDirty");
+      if (oldId !== null && t.dataset.p === "id" && !S.savedIds?.has(oldId)) S.cur = t.value;
       if (t.dataset.p === "photo") document.getElementById("ph").src = t.value;
     } else if (t.dataset.iw !== undefined && iv) {
       const arr = [0, 1].map((k) => (k === +t.dataset.iw ? t.value : (iv.interviewers || [])[k] || ""));
