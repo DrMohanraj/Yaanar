@@ -22,8 +22,35 @@ Y.boot((ctx) => {
     ).join(" ");
 
   const lines = heroLines(featured);
-  const cards = list.filter((i) => i.id !== featured.id).slice(0, 3);
+  const cardSource = list.length ? list : [featured];
+  const cards = Array.from({ length: 3 }, (_, i) => cardSource[i % cardSource.length]);
   const firstQ = featured.qa && featured.qa[0] ? featured.qa[0].q : featured.summary || "";
+  const quoteSource = (featured.qa || [])
+    .filter((x) => String(x.hl || "").trim())
+    .map((x) => ({ text: x.hl, number: (featured.qa || []).indexOf(x) + 1 }))
+    .slice(0, 2);
+  while (quoteSource.length < 2) {
+    quoteSource.push({ text: featured.summary || featured.title || featured.name, number: quoteSource.length + 1 });
+  }
+
+  const quoteCard = (quote, index) => {
+    const words = quote.text.split(/\s+/).filter(Boolean);
+    const q = words.map((word, k) => `<span class="qw" style="--k:${k}">${esc(word)}</span>`).join(" ");
+    return `<article class="today half cream${index === 1 ? " alt" : ""}" data-k="${index}">
+      <span class="t-circle"></span><span class="t-bar b1"></span><span class="t-bar b2"></span>
+      <div class="t-head"><span class="label">இன்றைய வரி</span><i></i>
+        <button class="shuffle" type="button" data-quote-shuffle="${index}" aria-label="இன்றைய வரியை மாற்று">${icons.search("sm")}<span>மாற்று</span></button>
+      </div>
+      <div class="t-body">
+        <a class="today-link" href="${Y.ivUrl(featured.id, quote.number)}">
+          <span class="mark" aria-hidden="true">“</span>
+          <span class="tq">${q}</span>
+          <span class="who"><img src="${esc(featured.photo)}" ${Y.srcset(featured.photo, "48px")} alt="" loading="lazy" width="48" height="48"><span><b>${esc(featured.name)}</b><small>${esc(featured.period || featured.category || "")}</small></span></span>
+          <span class="go">இடத்தைப் படி${icons.arrow("sm")}</span>
+        </a>
+      </div>
+    </article>`;
+  };
 
   document.title = `${site.title} — ${site.tagline || "நேர்காணல் இதழ்"}`;
   app.innerHTML = `${Y.topbar(ctx, "")}<div class="page-grid solo">
@@ -53,5 +80,34 @@ Y.boot((ctx) => {
         <a class="more" href="/collection.html">எல்லா நேர்காணல்களும்${icons.arrow()}</a>
       </section>
     </main>
+    <aside class="aside quotes" aria-label="இன்றைய வரிகள்">
+      ${quoteSource.map(quoteCard).join("")}
+    </aside>
   </div>${Y.footer(ctx)}`;
+
+  const quotePool = (featured.qa || [])
+    .filter((x) => String(x.hl || "").trim())
+    .map((x) => ({ text: x.hl, number: (featured.qa || []).indexOf(x) + 1 }));
+  if (quotePool.length < 2) quotePool.push({ text: featured.summary || featured.title || featured.name, number: 1 });
+
+  document.querySelectorAll("[data-quote-shuffle]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      const index = Number(button.dataset.quoteShuffle);
+      const card = button.closest(".today");
+      const body = card.querySelector(".t-body");
+      const current = quotePool.findIndex((q) => body.querySelector(".tq")?.textContent === q.text);
+      const next = quotePool[(current + 1 + index) % quotePool.length];
+      body.classList.add("leaving");
+      setTimeout(() => {
+        body.innerHTML = `<a class="today-link" href="${Y.ivUrl(featured.id, next.number)}">
+          <span class="mark" aria-hidden="true">“</span>
+          <span class="tq">${next.text.split(/\s+/).filter(Boolean).map((word, k) => `<span class="qw" style="--k:${k}">${esc(word)}</span>`).join(" ")}</span>
+          <span class="who"><img src="${esc(featured.photo)}" ${Y.srcset(featured.photo, "48px")} alt="" loading="lazy" width="48" height="48"><span><b>${esc(featured.name)}</b><small>${esc(featured.period || featured.category || "")}</small></span></span>
+          <span class="go">இடத்தைப் படி${icons.arrow("sm")}</span>
+        </a>`;
+        body.classList.remove("leaving");
+      }, 550);
+    });
+  });
 });
