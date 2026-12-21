@@ -8,7 +8,11 @@
   async function api(url, opts = {}) {
     const r = await fetch(url, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...opts });
     let j = {}; try { j = await r.json(); } catch { /* ignore */ }
-    if (!r.ok) { const err = new Error(j.error || "பிழை " + r.status); err.status = r.status; throw err; }
+    if (!r.ok) {
+      const err = new Error(j.error || "பிழை " + r.status);
+      err.status = r.status; err.githubStatus = j.githubStatus;
+      throw err;
+    }
     return j;
   }
   function toast(msg, isErr) {
@@ -36,7 +40,8 @@
       S.savedIds = new Set(ivList().map((i) => i.id));
       render();
     } catch (err) {
-      root.innerHTML = `<div class="login"><h1>தரவை ஏற்ற முடியவில்லை</h1><p>${e(err.message)}</p><p><a class="btn" href="/admin/">மீண்டும் முயல்க</a></p></div>`;
+      console.error("Admin data load failed", err);
+      root.innerHTML = `<div class="login"><h1>தரவை ஏற்ற முடியவில்லை</h1><p>${e(err.message)}${err.githubStatus ? ` <small>(${e(err.githubStatus)})</small>` : ""}</p><p><a class="btn" href="/admin/">மீண்டும் முயல்க</a></p></div>`;
     }
   }
 

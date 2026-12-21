@@ -26,6 +26,6 @@ export async function onRequest({ request, env }) {
     }
     return json({ error: "method not allowed" }, 405);
   } catch (e) {
-    return failure(e, "சேமிப்பு");
+    return failure(e, "சேமிப்பு", { method: request.method, endpoint: "/api/content" });
   }
 }

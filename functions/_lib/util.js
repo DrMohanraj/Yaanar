@@ -75,11 +75,21 @@ const gh = (env, path, init = {}) => {
   });
 };
 
+async function githubError(response, resource = "GitHub") {
+  const body = await response.text();
+  let message = body;
+  try { message = JSON.parse(body).message || body; } catch { /* non-JSON API response */ }
+  const error = new Error(`${resource} ${response.status}: ${message}`);
+  error.status = response.status;
+  error.github = true;
+  return error;
+}
+
 /** shaOnly: உள்ளடக்கம் தேவையில்லாதபோது (பெரிய கோப்புகளை இறக்காமல்) */
 export async function ghGet(env, path, { shaOnly = false } = {}) {
   const r = await gh(env, path, { headers: { Accept: "application/vnd.github.object+json" } });
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error("GitHub " + r.status + " " + (await r.text()));
+  if (!r.ok) throw await githubError(r);
   const j = await r.json();
   if (shaOnly) return { sha: j.sha, text: null };
   // 1 MB-க்கு மேல் GitHub உள்ளடக்கத்தைத் தராது (encoding: none); அதே sha-வின் blob-ஐ எடு
@@ -92,7 +102,7 @@ export async function ghGet(env, path, { shaOnly = false } = {}) {
         "X-GitHub-Api-Version": "2022-11-28",
       },
     });
-    if (!b.ok) throw new Error("GitHub blob " + b.status + " " + (await b.text()));
+    if (!b.ok) throw await githubError(b, "GitHub blob");
     return { sha: j.sha, text: b64ToUtf8((await b.json()).content) };
   }
   return { sha: j.sha, text: b64ToUtf8(j.content) };
@@ -102,14 +112,15 @@ export async function ghPut(env, path, { text, base64, sha, message }) {
     method: "PUT",
     body: JSON.stringify({ message, content: base64 ?? utf8ToB64(text), branch: env.GITHUB_BRANCH || "main", ...(sha ? { sha } : {}) }),
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.message || "GitHub " + r.status); e.status = r.status; throw e; }
+  if (!r.ok) throw await githubError(r);
+  const j = await r.json();
   return j.content.sha;
 }
 /** உள் விவரங்களை வெளியே காட்டாமல் பிழை; முழு விவரம் Cloudflare log-ல் */
-export function failure(e, what) {
-  console.error(what, e);
-  if (e && (e.status === 409 || e.status === 422)) return json({ error: "conflict" }, 409);
-  return json({ error: `${what}: இயலவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலுங்கள்.` }, 500);
+export function failure(e, what, context) {
+  console.error(what, context || "", e);
+  const githubStatus = e?.github ? `GitHub ${e.status}` : undefined;
+  if (e && (e.status === 409 || e.status === 422)) return json({ error: "conflict", githubStatus }, 409);
+  return json({ error: `${what}: இயலவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலுங்கள்.`, githubStatus }, 500);
 }
 export const SITE_DIR = "public"; // GitHub repo-வில் தளக் கோப்புகள் இருக்கும் அடைவு
