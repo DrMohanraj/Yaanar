@@ -1,0 +1,9 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; command -v wrangler >/dev/null 2>&1 || npm install -g --no-fund --no-audit --allow-scripts=esbuild,workerd wrangler",
+  "terminals": [
+    {
+      "name": "preview",
+      "command": "python3 -m http.server 8000 --directory public"
+    }
+  ]
+}
